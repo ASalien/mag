@@ -1,12 +1,22 @@
 import pandas as pd
 import random
+import math
+
+
+def przelicz_wartosc(df):
+    """Oblicza wartość całego zapasu każdego produktu."""
+
+    wynik = df.copy()
+
+    wynik["wartosc"] = (
+        wynik["liczba"] * wynik["cena_jednostkowa"]
+    ).round(2)
+
+    return wynik
 
 
 def generuj_towary(seed=42):
-    """
-    Generuje przykładowe towary spożywcze.
-    Dane są powtarzalne dzięki zastosowaniu seed.
-    """
+    """Generuje przykładowe towary spożywcze."""
 
     generator = random.Random(seed)
 
@@ -26,18 +36,29 @@ def generuj_towary(seed=42):
         for _ in nazwy
     ]
 
+    ceny = [
+        round(generator.uniform(2, 30), 2)
+        for _ in nazwy
+    ]
+
     df = pd.DataFrame({
         "nazwa": nazwy,
-        "liczba": liczby
+        "liczba": liczby,
+        "cena_jednostkowa": ceny
     })
+
+    df["wartosc"] = (
+        df["liczba"] * df["cena_jednostkowa"]
+    ).round(2)
 
     return df
 
 
-def przyjecie(df, nazwa, n):
+def przyjecie(df, nazwa, n, cena=0.0):
     """
-    Zwiększa stan magazynowy wybranego towaru.
-    Zwraca nowy DataFrame.
+    Zwiększa stan magazynowy.
+    Jeśli produktu nie ma, dodaje go do tabeli.
+    Parametr cena określa cenę nowego produktu.
     """
 
     if n < 1:
@@ -46,18 +67,28 @@ def przyjecie(df, nazwa, n):
     if not isinstance(nazwa, str) or not nazwa.strip():
         raise ValueError("Podaj poprawną nazwę towaru.")
 
+    nazwa = nazwa.strip()
+
     wynik = df.copy()
 
-    # Sprawdzenie, czy towar już znajduje się w magazynie
     maska = wynik["nazwa"] == nazwa
 
     if maska.any():
+
         wynik.loc[maska, "liczba"] += n
+
     else:
-        # Dopisanie nowego towaru
+
+        if not math.isfinite(cena) or cena <= 0:
+            raise ValueError(
+                "Cena nowego produktu musi być większa od zera."
+            )
+
         nowy_towar = pd.DataFrame({
             "nazwa": [nazwa],
-            "liczba": [n]
+            "liczba": [n],
+            "cena_jednostkowa": [round(cena, 2)],
+            "wartosc": [round(n * cena, 2)]
         })
 
         wynik = pd.concat(
@@ -65,14 +96,11 @@ def przyjecie(df, nazwa, n):
             ignore_index=True
         )
 
-    return wynik
+    return przelicz_wartosc(wynik)
 
 
 def wydanie(df, nazwa, n):
-    """
-    Zmniejsza stan magazynowy wybranego towaru.
-    Zwraca nowy DataFrame.
-    """
+    """Zmniejsza stan magazynowy i przelicza wartość zapasu."""
 
     if n < 1:
         raise ValueError("Ilość musi być większa od zera.")
@@ -80,15 +108,17 @@ def wydanie(df, nazwa, n):
     if not isinstance(nazwa, str) or not nazwa.strip():
         raise ValueError("Podaj poprawną nazwę towaru.")
 
+    nazwa = nazwa.strip()
+
     wynik = df.copy()
 
     maska = wynik["nazwa"] == nazwa
 
-    # Sprawdzenie, czy towar istnieje
     if not maska.any():
-        raise ValueError("Nie ma takiego towaru w magazynie.")
+        raise ValueError(
+            "Nie ma takiego towaru w magazynie."
+        )
 
-    # Sprawdzenie dostępnej ilości
     stan = wynik.loc[maska, "liczba"].iloc[0]
 
     if stan < n:
@@ -96,8 +126,6 @@ def wydanie(df, nazwa, n):
             f"Za mało towaru! Dostępna ilość: {stan}."
         )
 
-    # Zmniejszenie stanu magazynowego
     wynik.loc[maska, "liczba"] -= n
 
-    # Towar pozostaje w tabeli nawet przy stanie 0
-    return wynik
+    return przelicz_wartosc(wynik)
