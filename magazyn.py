@@ -4,7 +4,7 @@ import math
 
 
 def przelicz_wartosc(df):
-    """Oblicza wartość całego zapasu każdego produktu."""
+    """Oblicza wartość zapasu każdego produktu."""
 
     wynik = df.copy()
 
@@ -47,19 +47,11 @@ def generuj_towary(seed=42):
         "cena_jednostkowa": ceny
     })
 
-    df["wartosc"] = (
-        df["liczba"] * df["cena_jednostkowa"]
-    ).round(2)
-
-    return df
+    return przelicz_wartosc(df)
 
 
 def przyjecie(df, nazwa, n, cena=0.0):
-    """
-    Zwiększa stan magazynowy.
-    Jeśli produktu nie ma, dodaje go do tabeli.
-    Parametr cena określa cenę nowego produktu.
-    """
+    """Zwiększa stan magazynowy lub dodaje nowy produkt."""
 
     if n < 1:
         raise ValueError("Ilość musi być większa od zera.")
@@ -68,7 +60,6 @@ def przyjecie(df, nazwa, n, cena=0.0):
         raise ValueError("Podaj poprawną nazwę towaru.")
 
     nazwa = nazwa.strip()
-
     wynik = df.copy()
 
     maska = wynik["nazwa"] == nazwa
@@ -100,7 +91,7 @@ def przyjecie(df, nazwa, n, cena=0.0):
 
 
 def wydanie(df, nazwa, n):
-    """Zmniejsza stan magazynowy i przelicza wartość zapasu."""
+    """Zmniejsza stan magazynowy produktu."""
 
     if n < 1:
         raise ValueError("Ilość musi być większa od zera.")
@@ -109,7 +100,6 @@ def wydanie(df, nazwa, n):
         raise ValueError("Podaj poprawną nazwę towaru.")
 
     nazwa = nazwa.strip()
-
     wynik = df.copy()
 
     maska = wynik["nazwa"] == nazwa
@@ -127,5 +117,30 @@ def wydanie(df, nazwa, n):
         )
 
     wynik.loc[maska, "liczba"] -= n
+
+    return przelicz_wartosc(wynik)
+
+
+def zmien_cene(df, nazwa, nowa_cena):
+    """Zmienia cenę wybranego produktu."""
+
+    if not isinstance(nowa_cena, (int, float)):
+        raise ValueError("Cena musi być liczbą.")
+
+    if not math.isfinite(nowa_cena) or nowa_cena <= 0:
+        raise ValueError("Cena musi być większa od zera.")
+
+    if not isinstance(nazwa, str) or not nazwa.strip():
+        raise ValueError("Podaj nazwę produktu.")
+
+    wynik = df.copy()
+    maska = wynik["nazwa"] == nazwa.strip()
+
+    if not maska.any():
+        raise ValueError("Nie znaleziono takiego produktu.")
+
+    wynik.loc[maska, "cena_jednostkowa"] = round(
+        float(nowa_cena), 2
+    )
 
     return przelicz_wartosc(wynik)
